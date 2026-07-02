@@ -2,7 +2,7 @@ services:
   - type: web
     name: propertyos-lite
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install
     startCommand: npm start
     envVars:
@@ -12,15 +12,7 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      - key: DATA_DIR
-        value: /var/data/data
-      - key: UPLOAD_DIR
-        value: /var/data/uploads
       - key: GMAIL_USER
         sync: false
       - key: GMAIL_APP_PASSWORD
         sync: false
-    disk:
-      name: propertyos-data
-      mountPath: /var/data
-      sizeGB: 1
