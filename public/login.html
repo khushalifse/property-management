@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>PropertyOS Lite — Login</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="css/styles.css" />
+<style>
+  body {
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 30% 20%, rgba(99, 102, 241, 0.12), transparent 55%), var(--bg-canvas);
+  }
+  .login-card { width: 380px; padding: 34px; }
+  .login-brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+  .login-sub { color: var(--text-secondary); font-size: 13.5px; margin-bottom: 26px; }
+  .login-error { color: var(--critical); font-size: 13px; margin-top: 10px; min-height: 16px; }
+  .login-card .btn { width: 100%; justify-content: center; padding: 11px; }
+</style>
+</head>
+<body>
+  <div class="card login-card">
+    <div class="login-brand"><span class="brand-icon"><i class="fa-solid fa-building"></i></span> PropertyOS Lite</div>
+    <div class="login-sub">Sign in to manage your properties</div>
+    <form id="loginForm">
+      <div class="form-row">
+        <label>Email</label>
+        <input type="email" id="email" required autofocus />
+      </div>
+      <div class="form-row">
+        <label>Password</label>
+        <input type="password" id="password" required />
+      </div>
+      <button type="submit" class="btn btn-primary">Sign In</button>
+      <div class="login-error" id="loginError"></div>
+    </form>
+  </div>
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const errorEl = document.getElementById('loginError');
+      errorEl.textContent = '';
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          errorEl.textContent = data.error || 'Login failed';
+          return;
+        }
+        window.location.href = '/index.html';
+      } catch (err) {
+        errorEl.textContent = 'Could not reach server';
+      }
+    });
+  </script>
+</body>
+</html>
