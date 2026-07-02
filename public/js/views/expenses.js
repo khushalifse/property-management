@@ -26,7 +26,7 @@ window.views.expenses = {
             <select id="monthSelect" style="background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:8px 12px">
               ${monthOptions(month)}
             </select>
-            <button class="btn btn-primary" id="addExpenseBtn" ${properties.length ? '' : 'disabled title="Add a property first"'}><i class="fa-solid fa-plus"></i> Add Expense</button>
+            <button class="btn btn-primary" id="addExpenseBtn"><i class="fa-solid fa-plus"></i> Add Expense</button>
           </div>
         </div>
 
@@ -71,6 +71,7 @@ window.views.expenses = {
         load();
       });
       document.getElementById('addExpenseBtn').addEventListener('click', () => {
+        if (!properties.length) return toast('Add a property first, then come back to log expenses against it', 'error');
         openExpenseModal(null, { properties, categories, defaultPropertyId: propertyId }, load);
       });
 

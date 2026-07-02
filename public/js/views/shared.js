@@ -1,15 +1,6 @@
 // Shared tenant/unit modal helpers reused by residential, commercial and PG views.
 
-const BED_TYPES = [
-  'Single Bed',
-  'Single King Size Bed',
-  'Double Bed',
-  'Double Queen Size Bed',
-  'Bunk Bed - Single',
-  'Bunk Bed - Double',
-  'Sofa Cum Bed',
-  'Other',
-];
+const FLOOR_OPTIONS = ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor', '4th Floor', '5th Floor'];
 
 // Small hover-revealed Edit/Delete icon pair reused on property/unit/bed cards.
 function cardActionsHtml(id) {
@@ -394,80 +385,47 @@ function openUnitStatusModal(unit, propertyType, onDone) {
   });
 }
 
-// Builds the Floor/Room dropdown-with-add-new controls shared by Add and Edit bed
-// (and residential flat) modals. Options are populated from sibling units already
-// in this property so picking an existing floor/room is a dropdown, while
-// "+ Add New" reveals a text input. Pass withRoom=false for residential flats,
-// which only need a Floor (no Room concept).
-function floorRoomFieldsHtml(existingUnits, current, withRoom = true) {
-  const floorMap = new Map();
-  existingUnits.forEach((b) => {
-    if (!b.floorName) return;
-    if (!floorMap.has(b.floorName)) floorMap.set(b.floorName, new Set());
-    if (b.roomName) floorMap.get(b.floorName).add(b.roomName);
-  });
-  const floors = [...floorMap.keys()].sort();
-  const curFloor = current?.floorName || '';
-  const curRoom = current?.roomName || '';
-  const floorKnown = curFloor && floors.includes(curFloor);
-  const roomsForCurFloor = floorKnown ? [...floorMap.get(curFloor)].sort() : [];
-  const roomKnown = curRoom && roomsForCurFloor.includes(curRoom);
-
-  const floorOptions = floors.map((f) => `<option value="${escapeHtml(f)}" ${f === curFloor ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('');
-  const roomOptions = roomsForCurFloor.map((r) => `<option value="${escapeHtml(r)}" ${r === curRoom ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('');
-
-  const noFloorSelected = !withRoom && !curFloor;
-  const addNewFloorSelected = !floorKnown && !noFloorSelected;
-  const floorField = `
-    <div class="form-row">
-      <label>Floor${withRoom ? '' : ' <span class="muted">(optional)</span>'}</label>
-      <select id="u-floor-select">
-        ${!withRoom ? `<option value="" ${noFloorSelected ? 'selected' : ''}>No floor</option>` : ''}
-        ${floorOptions}
-        <option value="__new__" ${addNewFloorSelected ? 'selected' : ''}>+ Add New Floor</option>
-      </select>
-      <input id="u-floor-new" style="margin-top:8px;${addNewFloorSelected ? '' : 'display:none'}" value="${addNewFloorSelected ? escapeHtml(curFloor) : ''}" />
-    </div>
-  `;
-  if (!withRoom) return `<div class="form-grid">${floorField}</div>`;
-
+// Plain fixed Floor dropdown — no free-text option, so there's nothing to
+// mistype or leave blank. Pass optional=true for residential (a flat may not
+// have a floor on record); PG beds always require one.
+function floorSelectHtml(current, optional) {
   return `
-    <div class="form-grid">
-      ${floorField}
-      <div class="form-row">
-        <label>Room</label>
-        <select id="u-room-select">
-          ${roomOptions}
-          <option value="__new__" ${!roomKnown ? 'selected' : ''}>+ Add New Room</option>
-        </select>
-        <input id="u-room-new" style="margin-top:8px;${!roomKnown ? '' : 'display:none'}" value="${!roomKnown ? escapeHtml(curRoom) : ''}" />
-      </div>
+    <div class="form-row">
+      <label>Floor${optional ? ' <span class="muted">(optional)</span>' : ''}</label>
+      <select id="u-floor-select">
+        ${optional ? `<option value="" ${!current ? 'selected' : ''}>No floor</option>` : ''}
+        ${FLOOR_OPTIONS.map((f) => `<option value="${escapeHtml(f)}" ${f === current ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}
+      </select>
     </div>
   `;
 }
 
-// Wires the change handlers for floorRoomFieldsHtml() and re-derives the room
-// dropdown's options whenever the floor changes. Pass withRoom=false to match
-// a floor-only rendering (residential flats).
-function bindFloorRoomFields(modalBody, existingUnits, withRoom = true) {
-  const floorMap = new Map();
-  existingUnits.forEach((b) => {
-    if (!b.floorName) return;
-    if (!floorMap.has(b.floorName)) floorMap.set(b.floorName, new Set());
-    if (b.roomName) floorMap.get(b.floorName).add(b.roomName);
-  });
+// Room dropdown-with-add-new, scoped to whichever floor is currently selected
+// (existing rooms on that floor become dropdown options; "+ Add New Room"
+// reveals a text input). Used for PG beds only — residential has no room concept.
+function roomFieldHtml(existingBeds, currentFloor, currentRoom) {
+  const roomsForFloor = [...new Set(existingBeds.filter((b) => b.floorName === currentFloor && b.roomName).map((b) => b.roomName))].sort();
+  const roomKnown = currentRoom && roomsForFloor.includes(currentRoom);
+  const roomOptions = roomsForFloor.map((r) => `<option value="${escapeHtml(r)}" ${r === currentRoom ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('');
+  return `
+    <div class="form-row">
+      <label>Room</label>
+      <select id="u-room-select">
+        ${roomOptions}
+        <option value="__new__" ${!roomKnown ? 'selected' : ''}>+ Add New Room</option>
+      </select>
+      <input id="u-room-new" style="margin-top:8px;${!roomKnown ? '' : 'display:none'}" value="${!roomKnown ? escapeHtml(currentRoom || '') : ''}" />
+    </div>
+  `;
+}
 
+function bindRoomField(modalBody, existingBeds) {
   const floorSelect = modalBody.querySelector('#u-floor-select');
-  const floorNew = modalBody.querySelector('#u-floor-new');
-  const roomSelect = withRoom ? modalBody.querySelector('#u-room-select') : null;
-  const roomNew = withRoom ? modalBody.querySelector('#u-room-new') : null;
+  const roomSelect = modalBody.querySelector('#u-room-select');
+  const roomNew = modalBody.querySelector('#u-room-new');
 
   floorSelect.addEventListener('change', () => {
-    const isNew = floorSelect.value === '__new__';
-    floorNew.style.display = isNew ? '' : 'none';
-    if (isNew) floorNew.focus();
-    if (!withRoom) return;
-    const rooms = isNew ? [] : [...(floorMap.get(floorSelect.value) || [])].sort();
+    const rooms = [...new Set(existingBeds.filter((b) => b.floorName === floorSelect.value && b.roomName).map((b) => b.roomName))].sort();
     roomSelect.innerHTML = `
       ${rooms.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('')}
       <option value="__new__" selected>+ Add New Room</option>
@@ -476,33 +434,16 @@ function bindFloorRoomFields(modalBody, existingUnits, withRoom = true) {
     roomNew.value = '';
   });
 
-  if (withRoom) {
-    roomSelect.addEventListener('change', () => {
-      const isNew = roomSelect.value === '__new__';
-      roomNew.style.display = isNew ? '' : 'none';
-      if (isNew) roomNew.focus();
-    });
-  }
+  roomSelect.addEventListener('change', () => {
+    const isNew = roomSelect.value === '__new__';
+    roomNew.style.display = isNew ? '' : 'none';
+    if (isNew) roomNew.focus();
+  });
 }
 
-function readFloorRoomFields(modalBody, withRoom = true) {
-  const floorSelect = modalBody.querySelector('#u-floor-select');
-  const floorName = floorSelect.value === '__new__' ? modalBody.querySelector('#u-floor-new').value.trim() : floorSelect.value;
-  if (!withRoom) return { floorName, roomName: '' };
+function readRoomField(modalBody) {
   const roomSelect = modalBody.querySelector('#u-room-select');
-  const roomName = roomSelect.value === '__new__' ? modalBody.querySelector('#u-room-new').value.trim() : roomSelect.value;
-  return { floorName, roomName };
-}
-
-function bedTypeSelectHtml(current) {
-  return `
-    <div class="form-row">
-      <label>Bed Type</label>
-      <select id="u-bedType">
-        ${BED_TYPES.map((t) => `<option value="${escapeHtml(t)}" ${t === current ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
-      </select>
-    </div>
-  `;
+  return roomSelect.value === '__new__' ? modalBody.querySelector('#u-room-new').value.trim() : roomSelect.value;
 }
 
 async function openUnitModal(propertyId, propertyType, onDone) {
@@ -514,11 +455,10 @@ async function openUnitModal(propertyId, propertyType, onDone) {
 
   const body = `
     ${isPg ? `
-      ${floorRoomFieldsHtml(existingUnits, null)}
-      <div class="form-row"><label>Bed Name</label><input id="u-name" /></div>
-      ${bedTypeSelectHtml(BED_TYPES[0])}
+      ${floorSelectHtml(FLOOR_OPTIONS[0], false)}
+      ${roomFieldHtml(existingUnits, FLOOR_OPTIONS[0], null)}
     ` : isResidential ? `
-      ${floorRoomFieldsHtml(existingUnits, null, false)}
+      ${floorSelectHtml('', true)}
       <div class="form-row"><label>Flat Number</label><input id="u-name" /></div>
     ` : `
       <div class="form-row"><label>Shop Name</label><input id="u-name" /></div>
@@ -529,27 +469,27 @@ async function openUnitModal(propertyId, propertyType, onDone) {
     </div>
   `;
   openModal(isPg ? 'Add Bed' : (propertyType === 'commercial' ? 'Add Shop' : 'Add Flat'), body, (modalBody, close) => {
-    if (isPg) bindFloorRoomFields(modalBody, existingUnits);
-    if (isResidential) bindFloorRoomFields(modalBody, existingUnits, false);
+    if (isPg) bindRoomField(modalBody, existingUnits);
     modalBody.querySelector('#cancelBtn').addEventListener('click', close);
     modalBody.querySelector('#saveBtn').addEventListener('click', async () => {
-      const name = modalBody.querySelector('#u-name').value.trim();
-      if (!name) return toast(isResidential ? 'Flat number is required' : 'Name is required', 'error');
-      const payload = {
-        propertyId,
-        type: isPg ? 'bed' : (propertyType === 'commercial' ? 'shop' : 'flat'),
-        name,
-      };
+      const payload = { propertyId, type: isPg ? 'bed' : (propertyType === 'commercial' ? 'shop' : 'flat') };
       if (isPg) {
-        const { floorName, roomName } = readFloorRoomFields(modalBody);
-        if (!floorName || !roomName) return toast('Floor and room are required', 'error');
+        const floorName = modalBody.querySelector('#u-floor-select').value;
+        const roomName = readRoomField(modalBody);
+        if (!roomName) return toast('Room is required', 'error');
+        const bedsInRoom = existingUnits.filter((u) => u.floorName === floorName && u.roomName === roomName).length;
         payload.floorName = floorName;
         payload.roomName = roomName;
-        payload.bedType = modalBody.querySelector('#u-bedType').value;
-      }
-      if (isResidential) {
-        const { floorName } = readFloorRoomFields(modalBody, false);
-        payload.floorName = floorName;
+        payload.name = `Bed ${bedsInRoom + 1}`;
+      } else if (isResidential) {
+        const name = modalBody.querySelector('#u-name').value.trim();
+        if (!name) return toast('Flat number is required', 'error');
+        payload.name = name;
+        payload.floorName = modalBody.querySelector('#u-floor-select').value;
+      } else {
+        const name = modalBody.querySelector('#u-name').value.trim();
+        if (!name) return toast('Name is required', 'error');
+        payload.name = name;
       }
       try {
         await api.post('/api/units', payload);
@@ -572,11 +512,10 @@ async function openEditUnitModal(unit, propertyType, onDone) {
 
   const body = `
     ${isPg ? `
-      ${floorRoomFieldsHtml(existingUnits, unit)}
-      <div class="form-row"><label>Bed Name</label><input id="u-name" value="${escapeHtml(unit.name)}" /></div>
-      ${bedTypeSelectHtml(unit.bedType || BED_TYPES[0])}
+      ${floorSelectHtml(unit.floorName, false)}
+      ${roomFieldHtml(existingUnits, unit.floorName, unit.roomName)}
     ` : isResidential ? `
-      ${floorRoomFieldsHtml(existingUnits, unit, false)}
+      ${floorSelectHtml(unit.floorName, true)}
       <div class="form-row"><label>Flat Number</label><input id="u-name" value="${escapeHtml(unit.name)}" /></div>
     ` : `
       <div class="form-row"><label>Shop Name</label><input id="u-name" value="${escapeHtml(unit.name)}" /></div>
@@ -590,23 +529,24 @@ async function openEditUnitModal(unit, propertyType, onDone) {
     </div>
   `;
   openModal(`Edit ${unit.name}`, body, (modalBody, close) => {
-    if (isPg) bindFloorRoomFields(modalBody, existingUnits);
-    if (isResidential) bindFloorRoomFields(modalBody, existingUnits, false);
+    if (isPg) bindRoomField(modalBody, existingUnits);
     modalBody.querySelector('#cancelBtn').addEventListener('click', close);
     modalBody.querySelector('#saveBtn').addEventListener('click', async () => {
-      const name = modalBody.querySelector('#u-name').value.trim();
-      if (!name) return toast(isResidential ? 'Flat number is required' : 'Name is required', 'error');
-      const payload = { name };
+      const payload = {};
       if (isPg) {
-        const { floorName, roomName } = readFloorRoomFields(modalBody);
-        if (!floorName || !roomName) return toast('Floor and room are required', 'error');
-        payload.floorName = floorName;
+        const roomName = readRoomField(modalBody);
+        if (!roomName) return toast('Room is required', 'error');
+        payload.floorName = modalBody.querySelector('#u-floor-select').value;
         payload.roomName = roomName;
-        payload.bedType = modalBody.querySelector('#u-bedType').value;
-      }
-      if (isResidential) {
-        const { floorName } = readFloorRoomFields(modalBody, false);
-        payload.floorName = floorName;
+      } else if (isResidential) {
+        const name = modalBody.querySelector('#u-name').value.trim();
+        if (!name) return toast('Flat number is required', 'error');
+        payload.name = name;
+        payload.floorName = modalBody.querySelector('#u-floor-select').value;
+      } else {
+        const name = modalBody.querySelector('#u-name').value.trim();
+        if (!name) return toast('Name is required', 'error');
+        payload.name = name;
       }
       try {
         await api.put(`/api/units/${unit.id}`, payload);

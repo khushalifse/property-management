@@ -23,9 +23,30 @@ window.views.brokerage = {
 
       container.innerHTML = `
         <div class="view-header">
-          <div><h1>Brokerage</h1><div class="view-subtitle">Commission calculator and payment tracker, per tenant</div></div>
+          <div><h1>Brokerage</h1><div class="view-subtitle">Work out a commission, then track what's paid across tenants</div></div>
         </div>
 
+        <div class="section-title" style="margin-top:0">Calculator</div>
+        <div class="card">
+          <div class="calc-grid">
+            <div class="form-row"><label>Rent Amount (Rs.)</label><input id="calc-rent" type="number" min="0" value="15000" /></div>
+            <div class="form-row">
+              <label>Brokerage Type</label>
+              <select id="calc-type">
+                <option value="percentage" selected>Percentage of Rent</option>
+                <option value="fixed">Fixed Amount</option>
+              </select>
+            </div>
+            <div class="form-row"><label id="calc-value-label">Percentage (%)</label><input id="calc-value" type="number" min="0" value="100" /></div>
+            <div class="calc-result">
+              <div class="calc-result-label">Brokerage Amount</div>
+              <div class="calc-result-value" id="calc-output">₹0</div>
+            </div>
+          </div>
+          <div class="field-hint">Common convention: 100% of one month's rent. This is just a scratch calculator — to save it against a tenant, set it from Assign/Edit Tenant.</div>
+        </div>
+
+        <div class="section-title">Payment Tracker</div>
         <div class="grid grid-2">
           <div class="stat-card tone-warning">
             <div class="icon-badge"><i class="fa-solid fa-hourglass-half"></i></div>
@@ -44,6 +65,8 @@ window.views.brokerage = {
         </div>
         <div class="table-wrap" id="tableWrap"></div>
       `;
+
+      bindCalculator(container);
 
       container.querySelectorAll('.tab').forEach((tab) => {
         tab.addEventListener('click', () => { filter = tab.dataset.f; load(); });
@@ -94,3 +117,25 @@ window.views.brokerage = {
     await load();
   },
 };
+
+function bindCalculator(container) {
+  const rentInput = container.querySelector('#calc-rent');
+  const typeSelect = container.querySelector('#calc-type');
+  const valueInput = container.querySelector('#calc-value');
+  const valueLabel = container.querySelector('#calc-value-label');
+  const output = container.querySelector('#calc-output');
+
+  const recompute = () => {
+    const rent = Number(rentInput.value || 0);
+    const value = Number(valueInput.value || 0);
+    const isPct = typeSelect.value === 'percentage';
+    valueLabel.textContent = isPct ? 'Percentage (%)' : 'Fixed Amount (Rs.)';
+    const amount = isPct ? Math.round((rent * value) / 100) : value;
+    output.textContent = formatCurrency(amount);
+  };
+
+  rentInput.addEventListener('input', recompute);
+  typeSelect.addEventListener('change', recompute);
+  valueInput.addEventListener('input', recompute);
+  recompute();
+}

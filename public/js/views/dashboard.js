@@ -4,41 +4,61 @@ window.views.dashboard = {
   async render(container) {
     const d = await api.get('/api/dashboard');
 
+    const totalUnits = d.occupancy.occupied + d.occupancy.vacant + d.occupancy.reserved + d.occupancy.maintenance;
+    const occupancyPct = totalUnits ? Math.round((d.occupancy.occupied / totalUnits) * 100) : 0;
+    const collectionPct = d.rent.monthlyExpected ? Math.min(100, Math.round((d.rent.monthlyReceived / d.rent.monthlyExpected) * 100)) : 0;
+
+    const attentionItems = [];
+    if (d.rent.overdueAmount > 0) attentionItems.push(`${formatCurrency(d.rent.overdueAmount)} overdue`);
+    if (d.agreements.expiringWithin30 > 0) attentionItems.push(`${d.agreements.expiringWithin30} agreement${d.agreements.expiringWithin30 === 1 ? '' : 's'} expiring soon`);
+    if (d.occupancy.maintenance > 0) attentionItems.push(`${d.occupancy.maintenance} unit${d.occupancy.maintenance === 1 ? '' : 's'} in maintenance`);
+
     container.innerHTML = `
-      <div class="section-title">Portfolio</div>
-      <div class="grid grid-4">
-        ${statCard('fa-city', 'Total properties', d.portfolio.totalProperties)}
-        ${statCard('fa-house', 'Residential', d.portfolio.residential)}
-        ${statCard('fa-shop', 'Commercial', d.portfolio.commercial)}
-        ${statCard('fa-bed', 'PG', d.portfolio.pg)}
+      <div class="view-header">
+        <div><h1>Dashboard</h1><div class="view-subtitle">Your portfolio at a glance</div></div>
       </div>
 
-      <div class="section-title">Occupancy</div>
       <div class="grid grid-4">
-        ${statCard('fa-door-closed', 'Total flats', d.occupancy.totalFlats)}
-        ${statCard('fa-store', 'Total shops', d.occupancy.totalShops)}
-        ${statCard('fa-layer-group', 'Total PG rooms', d.occupancy.totalPgRooms)}
-        ${statCard('fa-bed', 'Total PG beds', d.occupancy.totalPgBeds)}
-      </div>
-      <div class="grid grid-4" style="margin-top:14px">
-        ${statCard('fa-circle-check', 'Occupied', d.occupancy.occupied, null, 'good')}
-        ${statCard('fa-circle', 'Vacant', d.occupancy.vacant)}
-        ${statCard('fa-clock', 'Reserved', d.occupancy.reserved, null, 'warning')}
-        ${statCard('fa-wrench', 'Maintenance', d.occupancy.maintenance, null, 'critical')}
+        <div class="stat-card">
+          <div class="label">Occupancy</div>
+          <div class="value">${occupancyPct}%</div>
+          <div class="progress-track"><div class="progress-fill tone-good" style="width:${occupancyPct}%"></div></div>
+          <div class="sub">${d.occupancy.occupied} of ${totalUnits} units occupied</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Collected this month</div>
+          <div class="value">${formatCurrency(d.rent.monthlyReceived)}</div>
+          <div class="progress-track"><div class="progress-fill tone-accent" style="width:${collectionPct}%"></div></div>
+          <div class="sub">of ${formatCurrency(d.rent.monthlyExpected)} expected</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Net profit this month</div>
+          <div class="value ${d.expenses.monthlyNet >= 0 ? 'net-positive' : 'net-negative'}">${formatCurrency(d.expenses.monthlyNet)}</div>
+          <div class="sub">${formatCurrency(d.rent.monthlyReceived)} collected &minus; ${formatCurrency(d.expenses.monthlyTotal)} expenses</div>
+        </div>
+        <div class="stat-card ${attentionItems.length ? 'tone-warning' : 'tone-good'}">
+          <div class="label">Needs attention</div>
+          <div class="value">${attentionItems.length}</div>
+          <div class="sub">${attentionItems.length ? attentionItems.join(' · ') : 'Nothing needs attention'}</div>
+        </div>
       </div>
 
-      <div class="section-title">Rent</div>
-      <div class="grid grid-4">
-        ${statCard('fa-sack-dollar', 'Monthly rent expected', formatCurrency(d.rent.monthlyExpected))}
-        ${statCard('fa-hand-holding-dollar', 'Monthly rent received', formatCurrency(d.rent.monthlyReceived), null, 'good')}
-        ${statCard('fa-hourglass-half', 'Outstanding rent', formatCurrency(d.rent.outstanding), null, d.rent.outstanding > 0 ? 'warning' : null)}
-        ${statCard('fa-calendar-day', "Today's collection", formatCurrency(d.rent.todaysCollection), null, 'good')}
-      </div>
-      <div class="grid grid-4" style="margin-top:14px">
-        ${statCard('fa-triangle-exclamation', 'Overdue amount', formatCurrency(d.rent.overdueAmount), null, d.rent.overdueAmount > 0 ? 'critical' : null)}
-        ${statCard('fa-file-signature', 'Agreements expiring (30d)', d.agreements.expiringWithin30, null, d.agreements.expiringWithin30 > 0 ? 'warning' : null)}
-        ${statCard('fa-bed', 'Vacant beds', d.pg.vacantBeds)}
-        ${statCard('fa-user-check', 'Occupied beds', d.pg.occupiedBeds, null, 'good')}
+      <div class="grid grid-2" style="margin-top:var(--sp-6)">
+        <div class="card">
+          <div class="section-title" style="margin-top:0">Portfolio</div>
+          <div class="breakdown-hero">${d.portfolio.totalProperties} <span class="muted" style="font-size:14px;font-weight:500">${d.portfolio.totalProperties === 1 ? 'property' : 'properties'}</span></div>
+          <div class="breakdown-line">${d.portfolio.residential} Residential &nbsp;·&nbsp; ${d.portfolio.commercial} Commercial &nbsp;·&nbsp; ${d.portfolio.pg} PG</div>
+          <div class="breakdown-line muted">${d.occupancy.totalFlats} flats &nbsp;·&nbsp; ${d.occupancy.totalShops} shops &nbsp;·&nbsp; ${d.occupancy.totalPgRooms} PG rooms &nbsp;·&nbsp; ${d.occupancy.totalPgBeds} PG beds</div>
+        </div>
+        <div class="card">
+          <div class="section-title" style="margin-top:0">Unit Status</div>
+          ${stackBar([
+            ['Occupied', d.occupancy.occupied, 'good'],
+            ['Vacant', d.occupancy.vacant, 'neutral'],
+            ['Reserved', d.occupancy.reserved, 'warning'],
+            ['Maintenance', d.occupancy.maintenance, 'critical'],
+          ])}
+        </div>
       </div>
 
       <div class="section-title">Recent activity</div>
@@ -57,13 +77,16 @@ window.views.dashboard = {
   },
 };
 
-function statCard(icon, label, value, _unused, tone) {
-  const toneClass = tone ? `tone-${tone}` : '';
+function stackBar(segments) {
+  const total = segments.reduce((s, [, v]) => s + v, 0) || 1;
   return `
-    <div class="stat-card ${toneClass}">
-      <div class="icon-badge"><i class="fa-solid ${icon}"></i></div>
-      <div class="label">${escapeHtml(label)}</div>
-      <div class="value">${value}</div>
+    <div class="stack-bar">
+      ${segments.map(([, v, tone]) => v > 0 ? `<div class="stack-seg tone-${tone}" style="width:${(v / total) * 100}%"></div>` : '').join('')}
+    </div>
+    <div class="mini-legend">
+      ${segments.map(([label, v, tone]) => `
+        <div class="mini-legend-item"><span class="legend-dot tone-${tone}"></span>${label} <b>${v}</b></div>
+      `).join('')}
     </div>
   `;
 }
