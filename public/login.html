@@ -50,12 +50,12 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password }),
         });
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
           errorEl.textContent = data.error || 'Login failed';
           return;
         }
-        window.location.href = '/index.html';
+        window.location.href = data.mustChangePassword ? '/change-password.html' : '/index.html';
       } catch (err) {
         errorEl.textContent = 'Could not reach server';
       }

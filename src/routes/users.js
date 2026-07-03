@@ -5,18 +5,22 @@ const { readCollection, writeCollection } = require('../utils/jsonStore');
 
 const router = express.Router();
 
-const toSafe = (u) => ({ id: u.id, name: u.name || u.email, email: u.email });
+const toSafe = (u) => ({ id: u.id, name: u.name || u.email, email: u.email, mustChangePassword: !!u.mustChangePassword });
 
 router.get('/', (req, res) => {
   res.json(readCollection('users').map(toSafe));
 });
 
 router.post('/', async (req, res) => {
-  const { name, email, password } = req.body || {};
+  const { name, email, password, mustChangePassword } = req.body || {};
   if (!name || !email || !password) {
     return res.status(400).json({ error: 'name, email and password are required' });
   }
-  if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  // A temporary password the user will be forced to replace on first login
+  // doesn't need to meet the normal strength bar.
+  if (!mustChangePassword && password.length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  }
 
   const users = readCollection('users');
   if (users.some((u) => u.email.toLowerCase() === String(email).toLowerCase())) {
@@ -24,7 +28,7 @@ router.post('/', async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = { id: uuid(), name, email, passwordHash };
+  const user = { id: uuid(), name, email, passwordHash, mustChangePassword: !!mustChangePassword };
   users.push(user);
   writeCollection('users', users);
   res.status(201).json(toSafe(user));
@@ -35,7 +39,7 @@ router.put('/:id', async (req, res) => {
   const idx = users.findIndex((u) => u.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'User not found' });
 
-  const { name, email, password } = req.body || {};
+  const { name, email, password, mustChangePassword } = req.body || {};
   if (email) {
     const clash = users.some((u) => u.id !== req.params.id && u.email.toLowerCase() === String(email).toLowerCase());
     if (clash) return res.status(400).json({ error: 'A user with this email already exists' });
@@ -43,8 +47,11 @@ router.put('/:id', async (req, res) => {
   }
   if (name) users[idx].name = name;
   if (password) {
-    if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    if (!mustChangePassword && password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    }
     users[idx].passwordHash = await bcrypt.hash(password, 10);
+    users[idx].mustChangePassword = !!mustChangePassword;
   }
   writeCollection('users', users);
   res.json(toSafe(users[idx]));

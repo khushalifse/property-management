@@ -18,6 +18,7 @@ window.views.settings = {
         <div class="table-wrap" id="usersTableWrap" style="box-shadow:none;border:1px solid var(--border)"></div>
         <div class="form-actions" style="justify-content:flex-start;margin-top:14px">
           <button class="btn btn-primary" id="addUserBtn"><i class="fa-solid fa-user-plus"></i> Add User</button>
+          <button class="btn" id="changeMyPasswordBtn"><i class="fa-solid fa-key"></i> Change My Password</button>
         </div>
       </div>
 
@@ -64,6 +65,9 @@ window.views.settings = {
 
     await renderUsersTable(container, me);
     document.getElementById('addUserBtn').addEventListener('click', () => openUserModal(null, () => renderUsersTable(container, me)));
+    document.getElementById('changeMyPasswordBtn').addEventListener('click', () => {
+      window.location.href = '/change-password.html';
+    });
 
     document.getElementById('saveBtn').addEventListener('click', async () => {
       const beforeDue = document.getElementById('s-beforeDue').value.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => !isNaN(n));
@@ -100,7 +104,7 @@ async function renderUsersTable(container, me) {
       <tbody>
         ${users.map((u) => `
           <tr data-id="${u.id}">
-            <td>${escapeHtml(u.name)} ${u.id === me.id ? '<span class="muted">(you)</span>' : ''}</td>
+            <td>${escapeHtml(u.name)} ${u.id === me.id ? '<span class="muted">(you)</span>' : ''} ${u.mustChangePassword ? '<span class="badge badge-pending"><i class="fa-solid fa-clock"></i>temp password</span>' : ''}</td>
             <td>${escapeHtml(u.email)}</td>
             <td class="text-right">
               <div class="icon-btn-row" style="justify-content:flex-end">
@@ -137,7 +141,11 @@ function openUserModal(existing, onDone) {
     <div class="form-row">
       <label>${isEdit ? 'New Password' : 'Password'}</label>
       <input id="u-password" type="password" />
-      ${isEdit ? '<div class="field-hint">Leave blank to keep the current password</div>' : '<div class="field-hint">At least 6 characters</div>'}
+      ${isEdit ? '<div class="field-hint">Leave blank to keep the current password</div>' : '<div class="field-hint">At least 6 characters, or check the box below to set a short temporary one</div>'}
+    </div>
+    <div class="form-row checkbox-row">
+      <input type="checkbox" id="u-forceChange" ${!isEdit ? 'checked' : ''} />
+      <label style="margin:0">Require password change on next login</label>
     </div>
     <div class="form-actions">
       <button class="btn" id="cancelBtn">Cancel</button>
@@ -150,16 +158,23 @@ function openUserModal(existing, onDone) {
       const name = modalBody.querySelector('#u-name').value.trim();
       const email = modalBody.querySelector('#u-email').value.trim();
       const password = modalBody.querySelector('#u-password').value;
+      const mustChangePassword = modalBody.querySelector('#u-forceChange').checked;
       if (!name || !email) return toast('Name and email are required', 'error');
       if (!isEdit && !password) return toast('Password is required', 'error');
+      if (password && !mustChangePassword && password.length < 6) {
+        return toast('Password must be at least 6 characters (or check "Require password change" to set a short temporary one)', 'error');
+      }
       try {
         if (isEdit) {
           const payload = { name, email };
-          if (password) payload.password = password;
+          if (password) {
+            payload.password = password;
+            payload.mustChangePassword = mustChangePassword;
+          }
           await api.put(`/api/users/${existing.id}`, payload);
           toast('User updated', 'success');
         } else {
-          await api.post('/api/users', { name, email, password });
+          await api.post('/api/users', { name, email, password, mustChangePassword });
           toast('User added', 'success');
         }
         close();

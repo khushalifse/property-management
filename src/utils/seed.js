@@ -20,14 +20,21 @@ const DEFAULT_SETTINGS = {
   email: { enabled: false, fromName: 'PropertyOS Lite' }
 };
 
+const DEFAULT_USERS = [
+  { name: 'Arjun', email: 'arjunshah1@hotmail.com' },
+  { name: 'Sunil', email: 'sunilkshah@hotmail.com' },
+];
+
 async function seed() {
   const users = readCollection('users');
   if (users.length === 0) {
-    const email = process.env.ADMIN_EMAIL || 'admin@example.com';
-    const password = process.env.ADMIN_PASSWORD || 'admin123';
-    const passwordHash = await bcrypt.hash(password, 10);
-    writeCollection('users', [{ id: uuid(), name: 'Admin', email, passwordHash }]);
-    console.log(`Seeded admin user: ${email}`);
+    const seeded = [];
+    for (const u of DEFAULT_USERS) {
+      const passwordHash = await bcrypt.hash('123', 10);
+      seeded.push({ id: uuid(), name: u.name, email: u.email, passwordHash, mustChangePassword: true });
+    }
+    writeCollection('users', seeded);
+    console.log(`Seeded users: ${seeded.map((u) => u.email).join(', ')} — temporary password "123", must change on first login`);
   }
   readObject('settings', DEFAULT_SETTINGS);
   ['properties', 'units', 'tenants', 'rentRecords', 'documents', 'reminders', 'expenses'].forEach((c) => readCollection(c));

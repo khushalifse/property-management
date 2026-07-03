@@ -1,12 +1,17 @@
 window.views = window.views || {};
 
 async function boot() {
+  let me;
   try {
-    const me = await api.get('/api/auth/me');
-    document.getElementById('sidebarUser').textContent = me.name || me.email;
+    me = await api.get('/api/auth/me');
   } catch (err) {
     return; // api.get already redirects to /login.html on 401
   }
+  if (me.mustChangePassword) {
+    window.location.href = '/change-password.html';
+    return;
+  }
+  document.getElementById('sidebarUser').textContent = me.name || me.email;
 
   const sidebar = document.getElementById('sidebar');
   const sidebarOverlay = document.getElementById('sidebarOverlay');
